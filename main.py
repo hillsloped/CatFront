@@ -1,3 +1,4 @@
+
 import os
 import sys
 import asyncio
@@ -30,10 +31,7 @@ screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("CatFront")
 clock = pygame.time.Clock()
 
-ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-
 BG = (207, 208, 108)
-FONT = pygame.font.SysFont("Arial", 24)
 
 save_slots_data = load_slots()
 active_slot = get_active_slot()
@@ -52,16 +50,19 @@ else:
 
 screen_name = "home"
 selected_level = None
+selected_save_slot = None
 battle = None
+
 home_menu = HomeMenu(WIDTH, HEIGHT)
 settings_menu = SettingsMenu(WIDTH, HEIGHT)
 equip_menu = EquipMenu(WIDTH, HEIGHT)
 world_map = WorldMap(WIDTH, HEIGHT)
-selected_save_slot = None
+
 
 def draw_text(surface, message, x, y, color=(25, 25, 25), size=24):
     font = pygame.font.SysFont("Arial", size)
     surface.blit(font.render(message, True, color), (x, y))
+
 
 async def main():
     global screen_name, selected_level, battle
@@ -72,93 +73,109 @@ async def main():
 
     while running:
         dt = min(clock.tick(60) / 1000, 0.05)
-        mouse_pos = pygame.mouse.get_pos()
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
 
             if screen_name == "home":
-    action = home_menu.handle_event(event)
-    if action == "play":
-        screen_name = "world" if active_slot is not None else "settings"
-    elif action == "settings":
-        screen_name = "settings"
+                action = home_menu.handle_event(event)
 
-elif screen_name == "settings":
-    action = settings_menu.handle_event(event, save_slots_data, selected_save_slot)
-    if action == "back":
-        screen_name = "home"
-    elif isinstance(action, tuple):
-    command, index = action
+                if action == "play":
+                    screen_name = "world" if active_slot is not None else "settings"
+                elif action == "settings":
+                    screen_name = "settings"
 
-    if index is not None:
-        if command == "select":
-            selected_save_slot = index
+            elif screen_name == "settings":
+                action = settings_menu.handle_event(
+                    event, save_slots_data, selected_save_slot
+                )
 
-        elif command == "new":
-            create_save(save_slots_data, index)
+                if action == "back":
+                    screen_name = "home"
 
-        elif command == "load":
-            data = load_save(save_slots_data, index)
-            if data is not None:
-                active_slot = index
-                owned_cats = set(data["owned_cats"])
-                loadout = data["loadout"]
-                completed_levels = set(data["completed_levels"])
-                screen_name = "world"
+                elif isinstance(action, tuple):
+                    command, index = action
 
-        elif command == "overwrite":
-            progress = {
-                "owned_cats": owned_cats,
-                "loadout": loadout,
-                "completed_levels": completed_levels
-            }
-            overwrite_save(save_slots_data, index, progress)
+                    if index is not None:
+                        if command == "select":
+                            selected_save_slot = index
 
-        elif command == "reset":
-            reset_save(save_slots_data, index)
-            if active_slot == index:
-                active_slot = None
-                owned_cats = {"cat"}
-                loadout = ["cat"] + [None] * 9
-                completed_levels = set()
+                        elif command == "new":
+                            create_save(save_slots_data, index)
 
-elif screen_name == "world":
+                        elif command == "load":
+                            data = load_save(save_slots_data, index)
+
+                            if data is not None:
+                                active_slot = index
+                                owned_cats = set(data["owned_cats"])
+                                loadout = data["loadout"]
+                                completed_levels = set(data["completed_levels"])
+                                screen_name = "world"
+
+                        elif command == "overwrite":
+                            progress = {
+                                "owned_cats": owned_cats,
+                                "loadout": loadout,
+                                "completed_levels": completed_levels
+                            }
+                            overwrite_save(save_slots_data, index, progress)
+
+                        elif command == "reset":
+                            reset_save(save_slots_data, index)
+
+                            if active_slot == index:
+                                active_slot = None
+                                owned_cats = {"cat"}
+                                loadout = ["cat"] + [None] * 9
+                                completed_levels = set()
+
+            elif screen_name == "world":
                 action = world_map.handle_event(event, completed_levels)
+
                 if action == "equip":
                     screen_name = "equip"
+
                 elif isinstance(action, int):
                     max_level = get_unlocked_level(completed_levels)
+
                     if action <= max_level:
                         selected_level = action
-                        battle = Battle(WIDTH, HEIGHT, LEVELS[action], loadout, ASSET_DIR)
+                        battle = Battle(
+                            WIDTH, HEIGHT, LEVELS[action], loadout, ASSET_DIR
+                        )
                         screen_name = "battle"
 
             elif screen_name == "equip":
                 action = equip_menu.handle_event(event, owned_cats, loadout)
+
                 if action == "back":
                     screen_name = "world"
 
             elif screen_name == "battle":
                 action = battle.handle_event(event)
+
                 if action == "exit":
                     screen_name = "world"
+
                 elif action == "victory":
                     completed_levels.add(selected_level)
+
                     for reward in LEVELS[selected_level].get("rewards", []):
                         owned_cats.add(reward)
+
                     screen_name = "world"
 
         screen.fill(BG)
 
         if screen_name == "home":
-    home_menu.draw(screen, ASSET_DIR)
+            home_menu.draw(screen, ASSET_DIR)
 
-elif screen_name == "settings":
-    settings_menu.draw(screen, save_slots_data, selected_save_slot)
+        elif screen_name == "settings":
+            settings_menu.draw(screen, save_slots_data, selected_save_slot)
 
-elif screen_name == "world":
+        elif screen_name == "world":
             world_map.draw(screen, completed_levels)
 
         elif screen_name == "equip":
@@ -167,10 +184,20 @@ elif screen_name == "world":
         elif screen_name == "battle":
             battle.update(dt)
             battle.draw(screen)
+
             if battle.result == "defeat":
-                draw_text(screen, "Your tower was destroyed! Press ESC to return.", 210, 300, (150, 25, 25), 26)
+                draw_text(
+                    screen,
+                    "Your tower was destroyed! Press ESC to return.",
+                    210, 300, (150, 25, 25), 26
+                )
+
             elif battle.result == "victory":
-                draw_text(screen, "Stage cleared! Press ENTER to continue.", 290, 300, (20, 100, 30), 26)
+                draw_text(
+                    screen,
+                    "Stage cleared! Press ENTER to continue.",
+                    290, 300, (20, 100, 30), 26
+                )
 
         pygame.display.flip()
         await asyncio.sleep(0)
