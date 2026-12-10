@@ -36,6 +36,61 @@ class HomeMenu:
         label(screen, "SETTINGS", (self.settings_rect.x + 58, self.settings_rect.y + 10), 24, WHITE)
 
 
+class SettingsMenu:
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+        self.back_rect = pygame.Rect(20, 20, 110, 42)
+        self.slot_rects = [
+            pygame.Rect(250, 130 + i * 65, 500, 55)
+            for i in range(5)
+        ]
+        self.buttons = {
+            "load": pygame.Rect(170, 500, 120, 48),
+            "new": pygame.Rect(310, 500, 120, 48),
+            "overwrite": pygame.Rect(450, 500, 120, 48),
+            "reset": pygame.Rect(590, 500, 120, 48)
+        }
+
+    def handle_event(self, event, slots, selected_slot):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self.back_rect.collidepoint(event.pos):
+                return "back"
+
+            for i, rect in enumerate(self.slot_rects):
+                if rect.collidepoint(event.pos):
+                    return ("select", i)
+
+            for action, rect in self.buttons.items():
+                if rect.collidepoint(event.pos):
+                    return (action, selected_slot)
+
+    def draw(self, screen, slots, selected_slot):
+        label(screen, "SETTINGS - SAVE SLOTS", (330, 55), 30)
+
+        pygame.draw.rect(screen, RED, self.back_rect, border_radius=6)
+        label(screen, "BACK", (43, 27), 20, WHITE)
+
+        for i, rect in enumerate(self.slot_rects):
+            selected = selected_slot == i
+            background = GREEN if selected else (245, 245, 220)
+
+            pygame.draw.rect(screen, background, rect, border_radius=6)
+            pygame.draw.rect(screen, DARK, rect, 2, border_radius=6)
+
+            if slots[i] is None:
+                status = "Empty"
+            else:
+                count = len(slots[i].get("completed_levels", []))
+                status = f"{count} levels completed"
+
+            label(screen, f"SLOT {i + 1} - {status}", (rect.x + 18, rect.y + 15), 21)
+
+        for action, rect in self.buttons.items():
+            pygame.draw.rect(screen, DARK, rect, border_radius=6)
+            label(screen, action.upper(), (rect.x + 12, rect.y + 13), 17, WHITE)
+
+
 class EquipMenu:
     def __init__(self, width, height):
         self.width = width
