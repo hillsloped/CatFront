@@ -1,0 +1,113 @@
+import os
+import sys
+import asyncio
+import pygame
+
+GAME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "game")
+ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+
+sys.path.insert(0, GAME_DIR)
+
+from menus import HomeMenu, EquipMenu
+from world import WorldMap
+from battle import Battle
+from lvl import LEVELS, get_unlocked_level
+from stats import load_sprite
+
+pygame.init()
+
+WIDTH, HEIGHT = 1000, 650
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("CatFront")
+clock = pygame.time.Clock()
+
+ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+
+BG = (207, 208, 108)
+FONT = pygame.font.SysFont("Arial", 24)
+
+owned_cats = {"cat"}
+loadout = ["cat"] + [None] * 9
+completed_levels = set()
+screen_name = "home"
+selected_level = None
+battle = None
+
+home_menu = HomeMenu(WIDTH, HEIGHT)
+equip_menu = EquipMenu(WIDTH, HEIGHT)
+world_map = WorldMap(WIDTH, HEIGHT)
+
+def draw_text(surface, message, x, y, color=(25, 25, 25), size=24):
+    font = pygame.font.SysFont("Arial", size)
+    surface.blit(font.render(message, True, color), (x, y))
+
+async def main():
+    global screen_name, selected_level, battle
+
+    running = True
+
+    while running:
+        dt = min(clock.tick(60) / 1000, 0.05)
+        mouse_pos = pygame.mouse.get_pos()
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+            if screen_name == "home":
+                action = home_menu.handle_event(event)
+                if action == "play":
+                    screen_name = "world"
+
+            elif screen_name == "world":
+                action = world_map.handle_event(event, completed_levels)
+                if action == "equip":
+                    screen_name = "equip"
+                elif isinstance(action, int):
+                    max_level = get_unlocked_level(completed_levels)
+                    if action <= max_level:
+                        selected_level = action
+                        battle = Battle(WIDTH, HEIGHT, LEVELS[action], loadout, ASSET_DIR)
+                        screen_name = "battle"
+
+            elif screen_name == "equip":
+                action = equip_menu.handle_event(event, owned_cats, loadout)
+                if action == "back":
+                    screen_name = "world"
+
+            elif screen_name == "battle":
+                action = battle.handle_event(event)
+                if action == "exit":
+                    screen_name = "world"
+                elif action == "victory":
+                    completed_levels.add(selected_level)
+                    for reward in LEVELS[selected_level].get("rewards", []):
+                        owned_cats.add(reward)
+                    screen_name = "world"
+
+        screen.fill(BG)
+
+        if screen_name == "home":
+            home_menu.draw(screen, ASSET_DIR)
+
+        elif screen_name == "world":
+            world_map.draw(screen, completed_levels)
+
+        elif screen_name == "equip":
+            equip_menu.draw(screen, owned_cats, loadout, ASSET_DIR)
+
+        elif screen_name == "battle":
+            battle.update(dt)
+            battle.draw(screen)
+            if battle.result == "defeat":
+                draw_text(screen, "Your tower was destroyed! Press ESC to return.", 210, 300, (150, 25, 25), 26)
+            elif battle.result == "victory":
+                draw_text(screen, "Stage cleared! Press ENTER to continue.", 290, 300, (20, 100, 30), 26)
+
+        pygame.display.flip()
+        await asyncio.sleep(0)
+
+    pygame.quit()
+
+
+asyncio.run(main())
