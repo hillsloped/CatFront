@@ -64,7 +64,9 @@ def draw_text(surface, message, x, y, color=(25, 25, 25), size=24):
     surface.blit(font.render(message, True, color), (x, y))
 
 async def main():
-    global screen_name, selected_level, battle, selected_save_slot
+    global screen_name, selected_level, battle
+    global selected_save_slot, active_slot
+    global owned_cats, loadout, completed_levels
 
     running = True
 
@@ -87,8 +89,40 @@ elif screen_name == "settings":
     action = settings_menu.handle_event(event, save_slots_data, selected_save_slot)
     if action == "back":
         screen_name = "home"
-    elif isinstance(action, tuple) and action[0] == "select":
-        selected_save_slot = action[1]
+    elif isinstance(action, tuple):
+    command, index = action
+
+    if index is not None:
+        if command == "select":
+            selected_save_slot = index
+
+        elif command == "new":
+            create_save(save_slots_data, index)
+
+        elif command == "load":
+            data = load_save(save_slots_data, index)
+            if data is not None:
+                active_slot = index
+                owned_cats = set(data["owned_cats"])
+                loadout = data["loadout"]
+                completed_levels = set(data["completed_levels"])
+                screen_name = "world"
+
+        elif command == "overwrite":
+            progress = {
+                "owned_cats": owned_cats,
+                "loadout": loadout,
+                "completed_levels": completed_levels
+            }
+            overwrite_save(save_slots_data, index, progress)
+
+        elif command == "reset":
+            reset_save(save_slots_data, index)
+            if active_slot == index:
+                active_slot = None
+                owned_cats = {"cat"}
+                loadout = ["cat"] + [None] * 9
+                completed_levels = set()
 
 elif screen_name == "world":
                 action = world_map.handle_event(event, completed_levels)
