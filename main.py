@@ -8,7 +8,7 @@ ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 sys.path.insert(0, GAME_DIR)
 
-from menus import HomeMenu, EquipMenu
+from menus import HomeMenu, EquipMenu, SettingsMenu
 from world import WorldMap
 from battle import Battle
 from lvl import LEVELS, get_unlocked_level
@@ -54,15 +54,17 @@ screen_name = "home"
 selected_level = None
 battle = None
 home_menu = HomeMenu(WIDTH, HEIGHT)
+settings_menu = SettingsMenu(WIDTH, HEIGHT)
 equip_menu = EquipMenu(WIDTH, HEIGHT)
 world_map = WorldMap(WIDTH, HEIGHT)
+selected_save_slot = None
 
 def draw_text(surface, message, x, y, color=(25, 25, 25), size=24):
     font = pygame.font.SysFont("Arial", size)
     surface.blit(font.render(message, True, color), (x, y))
 
 async def main():
-    global screen_name, selected_level, battle
+    global screen_name, selected_level, battle, selected_save_slot
 
     running = True
 
@@ -75,11 +77,20 @@ async def main():
                 running = False
 
             if screen_name == "home":
-                action = home_menu.handle_event(event)
-                if action == "play":
-                    screen_name = "world"
+    action = home_menu.handle_event(event)
+    if action == "play":
+        screen_name = "world" if active_slot is not None else "settings"
+    elif action == "settings":
+        screen_name = "settings"
 
-            elif screen_name == "world":
+elif screen_name == "settings":
+    action = settings_menu.handle_event(event, save_slots_data, selected_save_slot)
+    if action == "back":
+        screen_name = "home"
+    elif isinstance(action, tuple) and action[0] == "select":
+        selected_save_slot = action[1]
+
+elif screen_name == "world":
                 action = world_map.handle_event(event, completed_levels)
                 if action == "equip":
                     screen_name = "equip"
@@ -108,9 +119,12 @@ async def main():
         screen.fill(BG)
 
         if screen_name == "home":
-            home_menu.draw(screen, ASSET_DIR)
+    home_menu.draw(screen, ASSET_DIR)
 
-        elif screen_name == "world":
+elif screen_name == "settings":
+    settings_menu.draw(screen, save_slots_data, selected_save_slot)
+
+elif screen_name == "world":
             world_map.draw(screen, completed_levels)
 
         elif screen_name == "equip":
