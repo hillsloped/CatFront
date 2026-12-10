@@ -10,22 +10,31 @@ def label(surface, text, pos, size=24, color=DARK):
     font = pygame.font.SysFont("Arial", size)
     surface.blit(font.render(text, True, color), pos)
 
+
 class HomeMenu:
     def __init__(self, width, height):
         self.width = width
         self.height = height
-        self.play_rect = pygame.Rect(width // 2 - 120, 390, 240, 58)
+        self.play_rect = pygame.Rect(width // 2 - 120, 370, 240, 58)
+        self.settings_rect = pygame.Rect(width // 2 - 120, 445, 240, 48)
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.play_rect.collidepoint(event.pos):
                 return "play"
+            if self.settings_rect.collidepoint(event.pos):
+                return "settings"
 
     def draw(self, screen, asset_dir):
         logo = load_sprite("logo", asset_dir, size=(350, 205))
         screen.blit(logo, logo.get_rect(center=(self.width // 2, 190)))
+
         pygame.draw.rect(screen, GREEN, self.play_rect, border_radius=8)
         label(screen, "PLAY", (self.play_rect.x + 83, self.play_rect.y + 12), 30, WHITE)
+
+        pygame.draw.rect(screen, DARK, self.settings_rect, border_radius=8)
+        label(screen, "SETTINGS", (self.settings_rect.x + 58, self.settings_rect.y + 10), 24, WHITE)
+
 
 class EquipMenu:
     def __init__(self, width, height):
