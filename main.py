@@ -35,13 +35,24 @@ ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 BG = (207, 208, 108)
 FONT = pygame.font.SysFont("Arial", 24)
 
-owned_cats = {"cat"}
-loadout = ["cat"] + [None] * 9
-completed_levels = set()
+save_slots_data = load_slots()
+active_slot = get_active_slot()
+active_save = load_save(save_slots_data, active_slot) if active_slot is not None else None
+
+if active_save is None:
+    active_slot = None
+    set_active_slot(None)
+    owned_cats = {"cat"}
+    loadout = ["cat"] + [None] * 9
+    completed_levels = set()
+else:
+    owned_cats = set(active_save["owned_cats"])
+    loadout = active_save["loadout"]
+    completed_levels = set(active_save["completed_levels"])
+
 screen_name = "home"
 selected_level = None
 battle = None
-
 home_menu = HomeMenu(WIDTH, HEIGHT)
 equip_menu = EquipMenu(WIDTH, HEIGHT)
 world_map = WorldMap(WIDTH, HEIGHT)
