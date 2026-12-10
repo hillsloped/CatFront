@@ -1,14 +1,10 @@
 
 import json
-import os
-import sys
+import platform
 
 SAVE_COUNT = 5
 SAVE_KEY = "catfront_saves"
 ACTIVE_KEY = "catfront_active"
-
-SAVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "saves")
-SAVE_FILE = os.path.join(SAVE_DIR, "saves.json")
 
 
 def empty_save():
@@ -19,69 +15,47 @@ def empty_save():
     }
 
 
-def _browser_storage():
-    if sys.platform == "emscripten":
-        import platform
-        return platform.window.localStorage
-    return None
+def _storage():
+    return platform.window.localStorage
 
 
 def load_slots():
-    storage = _browser_storage()
+    raw = _storage().getItem(SAVE_KEY)
 
-    if storage is not None:
-        raw = storage.getItem(SAVE_KEY)
-        if raw:
-            try:
-                slots = json.loads(raw)
-                if isinstance(slots, list) and len(slots) == SAVE_COUNT:
-                    return slots
-            except (ValueError, TypeError):
-                pass
-    else:
+    if raw:
         try:
-            with open(SAVE_FILE, "r", encoding="utf-8") as file:
-                slots = json.load(file)
+            slots = json.loads(raw)
             if isinstance(slots, list) and len(slots) == SAVE_COUNT:
                 return slots
-        except (FileNotFoundError, ValueError, TypeError):
+        except (ValueError, TypeError):
             pass
 
     return [None] * SAVE_COUNT
 
 
 def save_slots(slots):
-    data = json.dumps(slots)
-    storage = _browser_storage()
-
-    if storage is not None:
-        storage.setItem(SAVE_KEY, data)
-    else:
-        os.makedirs(SAVE_DIR, exist_ok=True)
-        with open(SAVE_FILE, "w", encoding="utf-8") as file:
-            file.write(data)
+    _storage().setItem(SAVE_KEY, json.dumps(slots))
 
 
 def get_active_slot():
-    storage = _browser_storage()
+    value = _storage().getItem(ACTIVE_KEY)
 
-    if storage is not None:
-        value = storage.getItem(ACTIVE_KEY)
-        return int(value) if value is not None else None
-
-    slots = load_slots()
-    return None
+    try:
+        index = int(value)
+        return index if 0 <= index < SAVE_COUNT else None
+    except (TypeError, ValueError):
+        return None
 
 
 def set_active_slot(index):
-    storage = _browser_storage()
-
-    if storage is not None:
-        storage.setItem(ACTIVE_KEY, str(index))
+    if index is None:
+        _storage().removeItem(ACTIVE_KEY)
+    elif 0 <= index < SAVE_COUNT:
+        _storage().setItem(ACTIVE_KEY, str(index))
 
 
 def create_save(slots, index):
-    if slots[index] is not None:
+    if not 0 <= index < SAVE_COUNT or slots[index] is not None:
         return False
 
     slots[index] = empty_save()
@@ -90,7 +64,7 @@ def create_save(slots, index):
 
 
 def overwrite_save(slots, index, progress):
-    if slots[index] is None:
+    if not 0 <= index < SAVE_COUNT or slots[index] is None:
         return False
 
     slots[index] = {
@@ -98,18 +72,31 @@ def overwrite_save(slots, index, progress):
         "loadout": list(progress["loadout"]),
         "completed_levels": list(progress["completed_levels"])
     }
+
     save_slots(slots)
     return True
 
 
 def reset_save(slots, index):
+    if not 0 <= index < SAVE_COUNT:
+        return False
+
     slots[index] = None
     save_slots(slots)
 
+    if get_active_slot() == index:
+        set_active_slot(None)
+
+    return True
+
 
 def load_save(slots, index):
-    if slots[index] is None:
+    if not 0 <= index < SAVE_COUNT or slots[index] is None:
         return None
 
     set_active_slot(index)
-    return slots[index].copy()
+    return {
+        "owned_cats": list(slots[index]["owned_cats"]),
+        "loadout": list(slots[index]["loadout"]),
+        "completed_levels": list(slots[index]["completed_levels"])
+    }
