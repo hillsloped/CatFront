@@ -13,6 +13,15 @@ from world import WorldMap
 from battle import Battle
 from lvl import LEVELS, get_unlocked_level
 from stats import load_sprite
+from save_data import (
+    load_slots,
+    get_active_slot,
+    set_active_slot,
+    create_save,
+    overwrite_save,
+    reset_save,
+    load_save
+)
 
 pygame.init()
 
